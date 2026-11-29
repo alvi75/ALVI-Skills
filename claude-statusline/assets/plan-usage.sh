@@ -14,7 +14,8 @@
 # No token, an error, or no plan windows in the answer: the cache is left alone.
 
 CACHE="$HOME/.claude/plan-usage"
-URL="${PLAN_USAGE_URL:-https://api.anthropic.com/api/oauth/usage}"
+# Fixed on purpose: no override, so nothing can send the token elsewhere.
+URL="https://api.anthropic.com/api/oauth/usage"
 
 command -v jq >/dev/null 2>&1 || exit 0
 command -v curl >/dev/null 2>&1 || exit 0
@@ -31,7 +32,7 @@ tok=$(printf '%s' "$creds" | jq -r '.claudeAiOauth.accessToken // empty' 2>/dev/
 
 # Header on stdin, not argv, so the token never shows in ps (curl 7.55+).
 body=$(printf 'Authorization: Bearer %s\n' "$tok" |
-    curl -s -m 10 "$URL" -H @- -H "anthropic-beta: oauth-2025-04-20" 2>/dev/null)
+    curl -s -m 10 --proto =https "$URL" -H @- -H "anthropic-beta: oauth-2025-04-20" 2>/dev/null)
 unset tok creds
 
 # resets_at comes as ISO 8601 with fractional seconds and +00:00.

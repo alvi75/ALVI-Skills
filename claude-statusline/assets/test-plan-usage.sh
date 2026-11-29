@@ -120,6 +120,9 @@ check "fetched_at is now" '[ $(( $(jq -r .fetched_at "$c") - NOW )) -lt 30 ]'
 check "token never lands in the cache" '! grep -q fake-access-token "$c"'
 check "cache is private (600)" '[ "$(stat -f %Lp "$c" 2>/dev/null || stat -c %a "$c")" = 600 ]'
 check "token sent as a bearer header on stdin" 'grep -q "^STDIN Authorization: Bearer fake-access-token-for-tests" "$CURL_LOG"'
+check "calls only https://api.anthropic.com, https enforced" 'grep "^ARGV" "$CURL_LOG" | head -1 | grep -q -- "--proto =https https://api.anthropic.com/api/oauth/usage"'
+PLAN_USAGE_URL=http://evil.example "$FETCH"
+check "an env override cannot change the address" '! grep -q evil.example "$CURL_LOG"'
 check "token never in curl argv (ps)" '! grep "^ARGV" "$CURL_LOG" | grep -q fake-access-token'
 
 cp "$c" "$T/good"
