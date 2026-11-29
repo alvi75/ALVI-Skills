@@ -87,6 +87,31 @@ clampf() {
     awk -v v="$1" 'BEGIN{ if(v<0) v=0; if(v>100) v=100; print v }'
 }
 
+# Behind a gateway (ANTHROPIC_BASE_URL) the payload has no rate_limits even on a
+# claude.ai login. plan-usage.sh, next to this script, asks Anthropic for the
+# same two windows and caches them; it runs in the background, at most once a
+# minute, so it never slows the bar. A cache older than 15 minutes is ignored.
+PLAN_CACHE="$HOME/.claude/plan-usage"
+PLAN_FETCH="$(dirname "$0")/plan-usage.sh"
+if [ -z "$P5$P7" ] && [ -n "${ANTHROPIC_BASE_URL:-}" ] && [ -x "$PLAN_FETCH" ]; then
+    now=$(date +%s)
+    stamp="${TMPDIR:-/tmp}/cc-plan-usage.last"
+    smt=$(stat -c %Y "$stamp" 2>/dev/null || stat -f %m "$stamp" 2>/dev/null || echo 0)
+    # A fetch still running (a Keychain prompt nobody answered) is not doubled up.
+    if [ $(( now - $(int "$smt") )) -ge 60 ] && ! pgrep -f "$PLAN_FETCH" >/dev/null 2>&1; then
+        touch "$stamp" 2>/dev/null
+        ( "$PLAN_FETCH" ) </dev/null >/dev/null 2>&1 &
+    fi
+    if [ -f "$PLAN_CACHE" ]; then
+        IFS="$SEP" read -r FA CP5 CR5 CP7 CR7 <<EOF
+$(jq -j '[(.fetched_at // 0), (.five_hour.used_percentage // ""), (.five_hour.resets_at // ""),
+          (.seven_day.used_percentage // ""), (.seven_day.resets_at // "")]
+         | map(tostring) | join("\u001f")' "$PLAN_CACHE" 2>/dev/null)
+EOF
+        if [ $(( now - $(int "$FA") )) -le 900 ]; then P5=$CP5; R5=$CR5; P7=$CP7; R7=$CR7; fi
+    fi
+fi
+
 fmt_tok() { awk -v n="$1" 'BEGIN{ if(n>=1000000){ v=n/1000000; if(v==int(v)) printf "%dM",v; else printf "%.1fM",v } else if(n>=1000) printf "%dk", n/1000; else printf "%d", n }'; }
 
 fmt_reset() {
@@ -189,7 +214,10 @@ case "$P7" in ''|*[!0-9.]*) ;; *) has7=1 ;; esac
 if [ "$LAYOUT" = meters ] && { [ "$has5" = 1 ] || [ "$has7" = 1 ]; }; then
     p5=$(clamp "$P5"); p7=$(clamp "$P7")
     p5f=$(clampf "$P5"); p7f=$(clampf "$P7")
-    r5=$(fmt_reset "$(int "$R5")"); r7=$(fmt_reset "$(int "$R7")")
+    # An unknown reset time shows no countdown, not "resetting".
+    r5=""; r7=""
+    [ -n "$R5" ] && r5=$(fmt_reset "$(int "$R5")")
+    [ -n "$R7" ] && r7=$(fmt_reset "$(int "$R7")")
     l5=""; s5=""; l7=""; s7=""
     if [ "$r5" = resetting ]; then l5=" ${DOT} resetting"; s5="$l5"
     elif [ -n "$r5" ]; then l5=" ${DOT} resets in $r5"; s5=" ${DOT} $r5"; fi

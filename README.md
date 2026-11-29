@@ -61,6 +61,8 @@ the meter only shrinks when even the shortest labels will not fit.
 
 The meters layout needs `rate_limits`, which is present only for Claude.ai Pro/Max auth and only
 after the first API response — it falls back to the context meter rather than printing a blank row.
+Behind a gateway (`ANTHROPIC_BASE_URL`), where the payload carries none, `plan-usage.sh` fetches the
+same two windows from your claude.ai login in the background (macOS and Linux).
 
 **No dollar figure.** `cost.total_cost_usd` is a client-side estimate of what the API would have
 charged; on a subscription nobody pays it. A test asserts it never appears. Add it back if you are

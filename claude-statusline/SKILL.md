@@ -23,6 +23,8 @@ Two scripts, same output, two layouts each.
 | `${CLAUDE_SKILL_DIR}/assets/statusline.ps1` | Windows | PowerShell 5.1, nothing else |
 | `${CLAUDE_SKILL_DIR}/assets/statusline.sh` | macOS, Linux, Git Bash | `jq` |
 | `${CLAUDE_SKILL_DIR}/assets/test-statusline.ps1` | Windows | runs the suite against either layout |
+| `${CLAUDE_SKILL_DIR}/assets/plan-usage.sh` | macOS, Linux | `jq`, `curl`; only behind a gateway (below) |
+| `${CLAUDE_SKILL_DIR}/assets/test-plan-usage.sh` | macOS, Linux | offline tests for the gateway fallback |
 
 ```
 -Layout meters   (default)   --layout meters
@@ -40,6 +42,14 @@ narrows; the meter only shrinks when even the shortest labels will not fit.
 
 The meters layout needs `rate_limits`, which is present only for Claude.ai Pro/Max auth and only
 after the first API response — it falls back to the context meter rather than printing a blank row.
+
+**Behind a gateway.** With `ANTHROPIC_BASE_URL` pointed at a local gateway (a LiteLLM proxy, a
+model switcher), the payload has no `rate_limits` at all, even when the gateway still uses your
+claude.ai login. `statusline.sh` then reads `~/.claude/plan-usage`, written by `plan-usage.sh` from
+`GET /api/oauth/usage` with the OAuth token Claude Code keeps in the Keychain. The fetch runs in the
+background, at most once a minute, and only when `ANTHROPIC_BASE_URL` is set and the payload has
+no plan windows; a cache older than 15 minutes is ignored. The token goes to curl on stdin, never
+in argv. Copy `plan-usage.sh` next to `statusline.sh` to turn this on. Bash only.
 
 **No dollar figure.** `cost.total_cost_usd` is a client-side estimate of what the API would have
 charged; on a subscription nobody pays it. A test asserts it never appears. Add it back if you are
