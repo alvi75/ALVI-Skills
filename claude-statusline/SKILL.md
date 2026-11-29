@@ -47,8 +47,9 @@ after the first API response — it falls back to the context meter rather than 
 model switcher), the payload has no `rate_limits` at all, even when the gateway still uses your
 claude.ai login. `statusline.sh` then reads `~/.claude/plan-usage`, written by `plan-usage.sh` from
 `GET /api/oauth/usage` with the OAuth token Claude Code keeps in the Keychain. The fetch runs in the
-background, at most once a minute, and only when `ANTHROPIC_BASE_URL` is set and the payload has
-no plan windows; a cache older than 15 minutes is ignored. The token goes to curl on stdin, never
+background, at most once every 5 minutes, and only when `ANTHROPIC_BASE_URL` is set and the
+payload has no plan windows; a cache older than 30 minutes is ignored. The endpoint rate-limits:
+a 429 pauses fetching for 15 minutes. The token goes to curl on stdin, never
 in argv. Copy `plan-usage.sh` next to `statusline.sh` to turn this on. Bash only.
 
 **No dollar figure.** `cost.total_cost_usd` is a client-side estimate of what the API would have

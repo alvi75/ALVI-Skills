@@ -89,8 +89,9 @@ clampf() {
 
 # Behind a gateway (ANTHROPIC_BASE_URL) the payload has no rate_limits even on a
 # claude.ai login. plan-usage.sh, next to this script, asks Anthropic for the
-# same two windows and caches them; it runs in the background, at most once a
-# minute, so it never slows the bar. A cache older than 15 minutes is ignored.
+# same two windows and caches them; it runs in the background, at most once
+# every 5 minutes (the endpoint rate-limits), so it never slows the bar. A cache
+# older than 30 minutes is ignored.
 PLAN_CACHE="$HOME/.claude/plan-usage"
 PLAN_FETCH="$(dirname "$0")/plan-usage.sh"
 if [ -z "$P5$P7" ] && [ -n "${ANTHROPIC_BASE_URL:-}" ] && [ -x "$PLAN_FETCH" ]; then
@@ -98,7 +99,7 @@ if [ -z "$P5$P7" ] && [ -n "${ANTHROPIC_BASE_URL:-}" ] && [ -x "$PLAN_FETCH" ]; 
     stamp="${TMPDIR:-/tmp}/cc-plan-usage.last"
     smt=$(stat -c %Y "$stamp" 2>/dev/null || stat -f %m "$stamp" 2>/dev/null || echo 0)
     # A fetch still running (a Keychain prompt nobody answered) is not doubled up.
-    if [ $(( now - $(int "$smt") )) -ge 60 ] && ! pgrep -f "$PLAN_FETCH" >/dev/null 2>&1; then
+    if [ $(( now - $(int "$smt") )) -ge 300 ] && ! pgrep -f "$PLAN_FETCH" >/dev/null 2>&1; then
         touch "$stamp" 2>/dev/null
         ( "$PLAN_FETCH" ) </dev/null >/dev/null 2>&1 &
     fi
@@ -108,7 +109,7 @@ $(jq -j '[(.fetched_at // 0), (.five_hour.used_percentage // ""), (.five_hour.re
           (.seven_day.used_percentage // ""), (.seven_day.resets_at // "")]
          | map(tostring) | join("\u001f")' "$PLAN_CACHE" 2>/dev/null)
 EOF
-        if [ $(( now - $(int "$FA") )) -le 900 ]; then P5=$CP5; R5=$CR5; P7=$CP7; R7=$CR7; fi
+        if [ $(( now - $(int "$FA") )) -le 1800 ]; then P5=$CP5; R5=$CR5; P7=$CP7; R7=$CR7; fi
     fi
 fi
 

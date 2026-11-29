@@ -38,13 +38,13 @@ check "fresh cache shows the 5h countdown" '[[ "$out" == *"resets in 2h"* || "$o
 out=$(render "$WITHPLAN")
 check "payload rate_limits win over the cache" '[[ "$out" == *"Session: 12%"* && "$out" != *"69%"* ]]'
 
-cache $((NOW - 901))
+cache $((NOW - 1801))
 out=$(render "$NOPLAN")
-check "cache older than 15 min is ignored" '[[ "$out" != *"Session"* && "$out" == *"Context: 10%"* ]]'
+check "cache older than 30 min is ignored" '[[ "$out" != *"Session"* && "$out" == *"Context: 10%"* ]]'
 
-cache $((NOW - 899))
+cache $((NOW - 1799))
 out=$(render "$NOPLAN")
-check "cache just under 15 min is used" '[[ "$out" == *"Session: 69%"* ]]'
+check "cache just under 30 min is used" '[[ "$out" == *"Session: 69%"* ]]'
 
 rm -f "$HOME/.claude/plan-usage"
 out=$(render "$NOPLAN")
@@ -73,10 +73,13 @@ render "$NOPLAN" >/dev/null; sleep 1
 check "missing rate_limits starts the fetcher" '[ -f "$T/fetched" ]'
 rm -f "$T/fetched"
 render "$NOPLAN" >/dev/null; sleep 1
-check "a second render within a minute does not fetch again" '[ ! -f "$T/fetched" ]'
+check "a second render within 5 minutes does not fetch again" '[ ! -f "$T/fetched" ]'
 touch -t "$(date -r $((NOW - 120)) +%Y%m%d%H%M.%S 2>/dev/null || date -d @$((NOW - 120)) +%Y%m%d%H%M.%S)" "$TMPDIR/cc-plan-usage.last"
 render "$NOPLAN" >/dev/null; sleep 1
-check "after a minute it fetches again" '[ -f "$T/fetched" ]'
+check "two minutes later it still waits" '[ ! -f "$T/fetched" ]'
+touch -t "$(date -r $((NOW - 400)) +%Y%m%d%H%M.%S 2>/dev/null || date -d @$((NOW - 400)) +%Y%m%d%H%M.%S)" "$TMPDIR/cc-plan-usage.last"
+render "$NOPLAN" >/dev/null; sleep 1
+check "after 5 minutes it fetches again" '[ -f "$T/fetched" ]'
 rm -f "$T/fetched" "$TMPDIR/cc-plan-usage.last"
 render "$WITHPLAN" >/dev/null; sleep 1
 check "payload with rate_limits never fetches" '[ ! -f "$T/fetched" ]'
@@ -104,6 +107,7 @@ cat > "$T/bin/curl" <<'EOF'
 printf 'ARGV %s\n' "$*" >> "$CURL_LOG"
 case " $* " in *" @- "*) printf 'STDIN %s\n' "$(cat)" >> "$CURL_LOG" ;; esac
 cat "$CURL_BODY"
+case " $* " in *" -w "*) printf '\n%s' "${CURL_CODE:-200}" ;; esac
 EOF
 chmod +x "$T/bin/security" "$T/bin/curl"
 export PATH="$T/bin:$PATH" CURL_LOG="$T/curl.log" CURL_BODY="$T/body.json"
@@ -141,6 +145,20 @@ check "one window present is enough" '[ "$(jq -r .seven_day.used_percentage "$c"
 NO_TOKEN=1 "$FETCH"
 check "no token, no network call" '[ ! -s "$CURL_LOG" ]'
 check "no token leaves the cache alone" 'cmp -s "$c" "$T/good"'
+
+cp "$T/good" "$c"; : > "$CURL_LOG"
+printf '%s' '{"error":{"type":"rate_limit_error"}}' > "$CURL_BODY"
+CURL_CODE=429 "$FETCH"
+check "a 429 leaves the cache alone" 'cmp -s "$c" "$T/good"'
+check "a 429 pauses fetching for about 15 minutes" '[ $(( $(cat "$c.backoff") - NOW )) -ge 890 ]'
+: > "$CURL_LOG"
+"$FETCH"
+check "no call while paused" '[ ! -s "$CURL_LOG" ]'
+echo $((NOW - 1)) > "$c.backoff"
+printf '%s' '{"five_hour":{"utilization":11,"resets_at":"2026-11-29T16:49:59Z"}}' > "$CURL_BODY"
+"$FETCH"
+check "fetches again once the pause is over" '[ "$(jq -r ".five_hour.used_percentage == 11" "$c")" = true ]'
+check "a good answer clears the pause" '[ ! -f "$c.backoff" ]'
 
 printf '%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
