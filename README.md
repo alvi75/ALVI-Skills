@@ -10,6 +10,7 @@ nothing needs an account, and nothing runs until you ask for it.
 | `llm-council` | Sends independent agents to refute a claim before you report it, or scores competing options blind. Any agent. | `/llm-council`, `$llm-council` in Codex |
 | `claude-statusline` | The bar under the prompt: rate-limit meters, context %, git state. | `/claude-statusline` |
 | `token-budget` | Caps one task to a share of the 5-hour usage window, enforced by hooks. | `budget: 15%` in a prompt |
+| `clean-push` | Before a commit or push: comments, commit messages, branch names and READMEs that read like a person wrote them, and a scan for leftovers. | `/clean-push` |
 
 ## llm-council
 
@@ -96,6 +97,27 @@ Needs a Claude.ai Pro/Max login, because that is the only auth that carries `rat
 auth it records the cap and says it cannot enforce it. macOS, Linux, or Git Bash, plus `jq`.
 `bash token-budget/assets/test.sh` runs 97 checks against mock payloads.
 
+
+## clean-push
+
+Assistant-written code gives itself away in the same places every time: a comment that narrates the next
+line, "This function ensures...", a commit subject with an emoji, a `Co-Authored-By` trailer, a branch called
+`feature/...`, a README that calls itself comprehensive, a `/Users/...` path in a test. The skill lists the rules
+for each, with before and after examples, and runs a scanner over what is about to go out:
+
+```
+python3 ~/.claude/skills/clean-push/assets/scan.py                       # staged changes
+python3 ~/.claude/skills/clean-push/assets/scan.py src/ README.md         # files and folders
+python3 ~/.claude/skills/clean-push/assets/scan.py --log origin/main..HEAD   # commit messages and authors
+```
+
+It prints `file:line: rule: text` and exits 1 on a hit. It also looks for keys and tokens in common formats.
+Terms a repository uses on purpose go in `.clean-push-allow`, one regex per line, or `path: GLOB` to skip a file.
+`bash clean-push/assets/test.sh` runs 27 checks.
+
+The skill is about how the work reads. Where a venue, course, employer or license asks for AI use to be
+disclosed, that rule comes first.
+
 ## Install
 
 Clone this repo, open Claude Code in the folder, and tell it to read `INSTALL.md`. It works out the
@@ -121,6 +143,7 @@ Skills are picked up without restarting Claude Code.
 | | Needs |
 | --- | --- |
 | `llm-council` | One markdown file, and an agent that can start subagents |
+| `clean-push` | Python 3 (standard library) and git |
 | `claude-statusline` on Windows | PowerShell 5.1 |
 | `token-budget` | `jq`, bash, a Pro/Max login, and the status line plus two hooks wired up (INSTALL.md step 5) |
 | `claude-statusline` on macOS / Linux / Git Bash | `jq` |

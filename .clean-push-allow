@@ -1,0 +1,5 @@
+# this repository is about Claude Code: its name, its config paths and the scanner's own rules are expected here
+path: clean-push/*
+(?i)claude|anthropic|\.claude|codex|copilot
+# the README quotes the tells it describes
+This function ensures|calls itself comprehensive
