@@ -75,12 +75,15 @@ the repository already uses them everywhere.
 - A person's voice: what it is, how to run it, where the results are. Figures and tables over adjectives.
 - No marketing words, no emoji headers, no "This repository provides a comprehensive...".
 - Credit what is borrowed (icons, fonts, data) with source and license.
+  When a license asks for its text to travel with the copy, put it in `LICENSES/`, one file per source.
 
 ## Identity and private data
 
 - Public repositories: commit under the GitHub no-reply address unless the repository already uses another one.
 - No local paths (`/Users/...`, `/home/...`, `~/.claude`), host names, user names, scratch directories, or
   private data (hidden test sets, student records) in files or commit messages.
+- Private inputs a script expects inside the repository (a hidden test log folder) go in `.gitignore`, so
+  `git add .` cannot publish them.
 - No keys or tokens; the scanner looks for the common formats, but rotate anything that slipped out even once.
 
 ## When something already went out
